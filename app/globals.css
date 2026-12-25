@@ -3,58 +3,257 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    /* Pigment & Pulse Theme - Dark & Colorful Enforced */
+  :focus-visible {
+    outline: 4px solid currentColor;
+    outline-offset: 4px;
+  }
+  /* Filled buttons carry their ring inside, where their own text colour is sure to show. */
+  button:focus-visible {
+    outline-offset: -8px;
+  }
 
-    /* Deep Black/Purple Background */
-    --background: 265 80% 4%;
-    /* Deep Purple Black */
-    --foreground: 210 40% 98%;
-    /* Soft White */
-
-    /* Glassmorphic Card Backgrounds */
-    --card: 265 80% 6%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 265 80% 6%;
-    --popover-foreground: 210 40% 98%;
-
-    /* Vibrant Primary - Purple */
-    --primary: 265 89% 66%;
-    /* Electric Purple */
-    --primary-foreground: 210 40% 98%;
-
-    --secondary: 43 100% 50%;
-    /* Gold */
-    --secondary-foreground: 265 80% 4%;
-
-    --muted: 265 33% 17%;
-    --muted-foreground: 265 20% 65%;
-
-    --accent: 43 100% 50%;
-    /* Gold */
-    --accent-foreground: 265 80% 4%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 265 33% 17%;
-    --input: 265 33% 17%;
-    --ring: 43 100% 50%;
-
-    --radius: 0.75rem;
-    /* Slightly more rounded for modern feel */
-
-    /* Custom Neon/Glow Variables can be added here if needed, but Tailwind config is better for specifics */
+  ::selection {
+    background: theme("colors.acid");
+    color: theme("colors.black");
   }
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
+/* Slices sit on pictures of any colour, so their focus ring carries both black and yellow. */
+.strip:focus-visible {
+  outline: none;
+}
+.strip:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 5px solid theme("colors.acid");
+  box-shadow: inset 0 0 0 5px theme("colors.black");
+}
+.strip {
+  position: relative;
+}
 
-  body {
-    @apply bg-background text-foreground;
+/* A work's page takes its colours from the work. */
+.room {
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+.ruled {
+  background-color: theme("colors.page");
+  background-image: linear-gradient(transparent calc(100% - 2px), rgb(42 22 104 / 0.22) 0);
+  background-size: 100% 56px;
+}
+
+/* Notebook pages lie however they landed. Reaching for one turns it upright where scrolling can't. */
+.page {
+  rotate: var(--turn);
+  transition: rotate 450ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.page:hover,
+.page:focus-visible {
+  rotate: 0deg;
+}
+
+/* The two halves of a block word, and the slabs of the head, slip along the cut. */
+.block-word {
+  overflow: visible;
+}
+.slice-top,
+.slice-bottom,
+.head-slab {
+  transition: translate 300ms cubic-bezier(0.7, 0, 0.1, 1);
+}
+.block-word:hover .slice-top {
+  translate: 10px 0;
+}
+.block-word:hover .slice-bottom {
+  translate: -10px 0;
+}
+.head-link:hover .head-slab:nth-child(1) {
+  translate: 9px 0;
+}
+.head-link:hover .head-slab:nth-child(2) {
+  translate: -9px 0;
+}
+.head-link:hover .head-slab:nth-child(3) {
+  translate: 9px 0;
+}
+
+.names {
+  translate: -50% -50%;
+}
+
+/* Drawn eyes follow the pointer; PointerEyes supplies its position. */
+.pupil,
+.pupil-wide {
+  transition: transform 160ms ease-out;
+}
+.pupil {
+  transform: translate(calc(var(--look-x, 0) * 6px - 1px), calc(var(--look-y, 0) * 3px));
+}
+.pupil-wide {
+  transform: translate(calc(var(--look-x, 0) * 15px), calc(var(--look-y, 0) * 4px));
+}
+
+/* A lit sign in Ace's letters. */
+.sign {
+  color: #ffd0cb;
+  filter: drop-shadow(0 0 3px #ff2a1a) drop-shadow(0 0 14px #ff2a1a);
+}
+
+/* On Ace's page the slabs hang loose, and each name leans towards you. */
+.head-loose {
+  overflow: visible;
+}
+.head-loose:hover .head-slab:nth-child(odd) {
+  translate: 14px 0;
+}
+.head-loose:hover .head-slab:nth-child(2) {
+  translate: -14px 0;
+}
+.name-row:nth-child(even) {
+  text-align: right;
+}
+
+.slit {
+  object-position: 50% 45%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The opening face is assembled in front of you. */
+  .arrive > .strip {
+    animation: from-left 700ms cubic-bezier(0.7, 0, 0.1, 1) both;
+  }
+  .arrive > .strip:nth-child(2) {
+    animation-name: from-right;
+    animation-delay: 90ms;
+  }
+  .arrive > .strip:nth-child(3) {
+    animation-delay: 180ms;
+  }
+  /* A typed letter arrives as two halves that meet at the cut. */
+  .typed .slice-top path {
+    animation: half-left 260ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  }
+  .typed .slice-bottom path {
+    animation: half-right 260ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  }
+}
+@keyframes from-left {
+  from {
+    translate: -60% 0;
+  }
+}
+@keyframes from-right {
+  from {
+    translate: 60% 0;
+  }
+}
+@keyframes half-left {
+  from {
+    translate: -26px 0;
+  }
+}
+@keyframes half-right {
+  from {
+    translate: 26px 0;
+  }
+}
+
+/* Scrolling lights the neon and winds the names. Without support, both simply stay put. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .neon {
+      stroke-dasharray: 1;
+      animation: light linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
+    .names {
+      animation: wind linear both;
+      animation-timeline: view();
+    }
+    .slit {
+      animation: scan linear both;
+      animation-timeline: view();
+    }
+    /* Pages roll upright as they pass the middle, so touch screens see it too. */
+    .page {
+      animation: roll linear both;
+      animation-timeline: view(inline);
+    }
+  }
+}
+@keyframes light {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes roll {
+  from {
+    rotate: calc(var(--turn) * 1.4);
+  }
+  45%,
+  55% {
+    rotate: 0deg;
+  }
+  to {
+    rotate: calc(var(--turn) * -1.4);
+  }
+}
+@keyframes scan {
+  from {
+    object-position: 50% 0%;
+  }
+  to {
+    object-position: 50% 100%;
+  }
+}
+@keyframes wind {
+  from {
+    rotate: -70deg;
+  }
+  to {
+    rotate: 70deg;
+  }
+}
+
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.7, 0, 0.1, 1);
+}
+
+/* A new page covers the old one as three slabs from alternate sides. */
+::view-transition-old(.under) {
+  animation: stay 520ms both;
+}
+::view-transition-new(.slabs) {
+  animation: slabs 520ms cubic-bezier(0.7, 0, 0.1, 1) both;
+}
+@keyframes stay {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes slabs {
+  from {
+    clip-path: polygon(0 0, 0 0, 0 33vh, 100% 33vh, 100% 67vh, 0 67vh, 0 100%, 0 100%, 0 67vh, 100% 67vh, 100% 33vh, 0 33vh);
+  }
+  to {
+    clip-path: polygon(0 0, 100% 0, 100% 33vh, 100% 33vh, 100% 67vh, 100% 67vh, 100% 100%, 0 100%, 0 67vh, 0 67vh, 0 33vh, 0 33vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
   }
 }

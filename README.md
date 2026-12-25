@@ -1,47 +1,64 @@
 # Ace-in-art
 
-The digital portfolio and raw experiments of Creative Technologist Achilihu Chinedu Emmanuel.
-A digital archive leveraging Next.js, Sanity CMS, and Tailwind CSS.
+The personal art site of Ace (Achilihu Chinedu Emmanuel). His client work lives elsewhere, under Unl.imitedart.
 
-## Features
+The idea behind all of it: **Cut it. Put it back wrong.** Visitors cut faces apart, flood photographs with colour and type in letters taken from Ace's notebook.
 
-- **Dynamic Bento Grid**: Interactive layout for showcasing work.
-- **Sanity CMS Integration**: Easy content management for artworks, exhibitions, and settings.
-- **Voltage Light Brush**: Interactive cursor trail effect.
-- **VibeSync**: Audio-reactive visualizations.
-- **Dark Mode**: Premium dark aesthetic.
+| Page | What happens there |
+| --- | --- |
+| `/` | Mix a face from three works, then walk through the art |
+| `/work`, `/work/[slug]` | Every work, then each one in its own colour, with a full-size close look |
+| `/shows` | Where to see the work in person |
+| `/ace` | Who Ace is, with his letters and paints to play with |
+| `/ask` | Builds a first message to copy or email. The site sends and stores nothing |
+| `/studio` | Where Ace adds works, shows and contact details. His guide: [docs/ace-guide.md](docs/ace-guide.md) |
 
-## Tech Stack
+## Run it
 
-- [Next.js](https://nextjs.org) - React Framework
-- [Sanity](https://www.sanity.io) - Headless CMS
-- [Tailwind CSS](https://tailwindcss.com) - Styling
-- [Framer Motion](https://www.framer.com/motion) - Animations
-- [Nuqs](https://nuqs.47ng.com) - URL State Management
+Needs Node 22.21 or newer.
 
-## Getting Started
+```bash
+npm install
+cp env.example .env.local   # then fill in the Sanity project ID
+npm run dev
+```
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/aceinart.git
-   ```
+| Command | Does |
+| --- | --- |
+| `npm run dev` | Runs the site at `localhost:3000` |
+| `npm run typecheck` | Checks types |
+| `npm run lint` | Checks code |
+| `npm run build`, then `npm start` | Builds and runs the finished site |
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+| Setting | For |
+| --- | --- |
+| `NEXT_PUBLIC_SANITY_PROJECT_ID` | Required. Which Sanity project to read |
+| `NEXT_PUBLIC_SANITY_DATASET` | Defaults to `production` |
+| `NEXT_PUBLIC_SANITY_API_VERSION` | Defaults to `2024-01-01` |
+| `NEXT_PUBLIC_SITE_URL` | The address used in shared links. Vercel's own address is used without it |
 
-3. Set up environment variables:
-   Copy `env.example` to `.env.local` and fill in your Sanity credentials.
+The site only reads published content and holds no access token. To use `/studio`, its address has to be allowed in the Sanity project's settings.
 
-4. Run the development server:
-   ```bash
-   npm run dev
-   ```
+## Where things are
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Place | Holds |
+| --- | --- |
+| `app/(site)` | The pages |
+| `components` | The interactive pieces |
+| `lib/works.ts` | The first 11 works, built in |
+| `lib/content.ts` | Reads Sanity and lays Ace's edits over the built-in works |
+| `lib/share-image.ts` | Draws the picture shown when a link is shared |
+| `lib/logo.json` | Every logo and letter shape, made by `scripts/build-logo.py` |
+| `public/faces` | The face slices, made by `scripts/cut-faces.py` |
+| `sanity` | The studio's forms |
+| `brand` | Logo, guide, templates and their sources. See [brand/README.md](brand/README.md) |
 
-## Deployment
+If Sanity is down, the built-in works stay up and the error goes to the server log. Edits in the studio reach the site within a minute or two.
 
-This project is optimized for deployment on [Vercel](https://vercel.com).
-Ensure you add the environment variables in your Vercel project settings.
+`scripts/export-works.mjs` prints the built-in works as Sanity records. Importing them changes the live content, so agree on it first.
+
+## Before release
+
+Search engines are asked to stay away. Remove the `robots` line in `app/layout.tsx` when the site is approved for release.
+
+The art, photographs, logo and letters belong to Ace. Ask before using them.

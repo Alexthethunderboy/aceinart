@@ -1,153 +1,148 @@
 import { defineField, defineType } from 'sanity'
+import { availabilities, rooms, seriesNames } from '../../lib/options'
 
 export default defineType({
   name: 'artwork',
-  title: 'Artwork',
+  title: 'Work',
   type: 'document',
+  groups: [
+    { name: 'work', title: 'The work', default: true },
+    { name: 'label', title: 'The label' },
+    { name: 'showing', title: 'Showing it' },
+  ],
+  initialValue: { onSite: true, room: 'black' },
   fields: [
+    defineField({
+      name: 'image',
+      title: 'Picture',
+      type: 'image',
+      group: 'work',
+      description: 'The biggest, sharpest version you have: JPG, PNG or WebP. Nothing gets cropped on its own page.',
+      options: { accept: 'image/jpeg,image/png,image/webp' },
+      validation: (Rule) => Rule.required().assetRequired(),
+      fields: [
+        defineField({
+          name: 'alt',
+          title: "Describe it for someone who can't see it",
+          type: 'string',
+          description: 'One or two plain sentences: what is there, what it is doing, the colours.',
+          validation: (Rule) => Rule.required().max(300),
+        }),
+      ],
+    }),
     defineField({
       name: 'title',
       title: 'Title',
       type: 'string',
-      validation: (Rule) => Rule.required(),
+      group: 'work',
+      validation: (Rule) => Rule.required().max(60),
     }),
     defineField({
       name: 'slug',
-      title: 'Slug',
+      title: 'Web address',
       type: 'slug',
-      options: {
-        source: 'title',
-        maxLength: 96,
-      },
-      validation: (Rule) => Rule.required(),
+      group: 'work',
+      description: 'Press Generate once. Changing it later breaks links people already shared.',
+      options: { source: 'title', maxLength: 80 },
+      validation: (Rule) =>
+        Rule.required().custom((slug) =>
+          !slug?.current || /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug.current)
+            ? true
+            : 'Use small letters, numbers and single dashes only.',
+        ),
     }),
     defineField({
-      name: 'mainImage',
-      title: 'Main Image',
-      type: 'image',
-      options: {
-        hotspot: true,
-      },
-      fields: [
-        {
-          name: 'alt',
-          type: 'string',
-          title: 'Alternative Text',
-        }
-      ]
-    }),
-    defineField({
-      name: 'gallery',
-      title: 'Artwork Gallery',
-      type: 'array',
-      description: 'Upload as many images or video files (.mp4) as you want to showcase this piece.',
-      of: [
-        { 
-          type: 'image',
-          options: { hotspot: true },
-          fields: [
-            { name: 'alt', type: 'string', title: 'Alternative Text' }
-          ]
-        },
-        { 
-          type: 'file',
-          title: 'Video File',
-          options: { accept: 'video/mp4,video/webm' }
-        }
-      ],
-    }),
-    defineField({
-      name: 'year',
-      title: 'Year created',
+      name: 'series',
+      title: 'Where it belongs',
       type: 'string',
+      group: 'work',
+      options: { list: [...seriesNames], layout: 'radio' },
+      validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: 'medium',
-      title: 'Medium',
-      type: 'string', // Could be array of strings or tags
+      title: 'Made with',
+      type: 'string',
+      group: 'label',
+      description: 'For example: Pen on ruled paper, or Digital edit of a photograph.',
+      validation: (Rule) => Rule.required().max(80),
     }),
     defineField({
-      name: 'category',
-      title: 'Category',
-      type: 'reference',
-      to: [{type: 'category'}],
+      name: 'size',
+      title: 'Size',
+      type: 'string',
+      group: 'label',
+      description: 'Width × height, for example 21 × 29.7 cm. Leave empty if you have not measured it.',
+      validation: (Rule) => Rule.max(60),
+    }),
+    defineField({
+      name: 'year',
+      title: 'Year',
+      type: 'string',
+      group: 'label',
+      description: 'Leave empty if you are not sure. The label skips it.',
+      validation: (Rule) => Rule.regex(/^\d{4}$/, { name: 'four-digit year' }),
+    }),
+    defineField({
+      name: 'note',
+      title: 'Say something about it',
+      type: 'text',
+      rows: 3,
+      group: 'label',
+      description: 'Optional. In your own words.',
+      validation: (Rule) => Rule.max(500),
+    }),
+    defineField({
+      name: 'availability',
+      title: 'Can someone have it?',
+      type: 'string',
+      group: 'label',
+      description: 'Leave empty to say nothing.',
+      options: { list: [...availabilities], layout: 'radio' },
+    }),
+    defineField({
+      name: 'rights',
+      title: 'Is everything in it yours to show?',
+      type: 'string',
+      group: 'showing',
+      description: 'Think about photos someone else took, logos, characters, and the person in the picture.',
+      options: {
+        list: [
+          { title: 'Yes, all of it is mine', value: 'mine' },
+          { title: 'Part of it is someone else’s, and they said yes', value: 'cleared' },
+          { title: 'Not sure yet (keeps it off the site)', value: 'unsure' },
+        ],
+        layout: 'radio',
+      },
       validation: (Rule) => Rule.required(),
     }),
     defineField({
-      name: 'vulnerabilityLevel',
-      title: 'Vulnerability Level (1-10)',
-      description: '1-5: Failed/Raw (Hidden by default), 6-10: Portfolio Ready (Always shown)',
-      type: 'number',
-      validation: (Rule) => Rule.required().min(1).max(10),
+      name: 'onSite',
+      title: 'Show it on the site',
+      type: 'boolean',
+      group: 'showing',
+      description: 'Off takes it off the site. Anything published here can still be found by someone technical, so keep secrets out.',
     }),
     defineField({
-      name: 'description',
-      title: 'Description',
-      type: 'text',
-      description: 'More detailed explanation of the artwork.',
-    }),
-    defineField({
-      name: 'artistNote',
-      title: 'Artist Note (The Regret/Thought)',
-      type: 'text',
-      description: 'Handwritten style note for Raw Mode. E.g. "I hate the shading here."',
-      hidden: () => {
-        // Optional logic to hide if level > 5, but maybe we want notes on good art too?
-        // User said: "A 'Post-it' note element is attached... with the artist's regret"
-        return false
-      }
-    }),
-    defineField({
-      name: 'mood',
-      title: 'Mood / Emotion',
+      name: 'room',
+      title: 'Colour of its page',
       type: 'string',
+      group: 'showing',
       options: {
-        list: [
-          {title: 'Angry', value: 'angry'},
-          {title: 'Melancholic', value: 'melancholic'},
-          {title: 'Euphoric', value: 'euphoric'},
-          {title: 'Calm', value: 'calm'},
-          {title: 'Anxious', value: 'anxious'},
-        ],
-      }
-    }),
-    defineField({
-      name: 'progress',
-      title: 'Process Timeline',
-      type: 'array',
-      of: [{type: 'image'}],
-      description: 'WIP images: Sketch -> Lineart -> Flat -> Render',
-    }),
-    defineField({
-      name: 'accentColor',
-      title: 'Accent Color',
-      type: 'string',
-      description: 'Hex code for the dynamic theme (e.g., #FFD700)',
-    }),
-    defineField({
-      name: 'creativeDNA',
-      title: 'Creative DNA Metrics',
-      type: 'object',
-      fields: [
-        {name: 'medium', title: 'Medium Specificity (1-10)', type: 'number', validation: Rule => Rule.min(1).max(10)},
-        {name: 'complexity', title: 'Complexity (1-10)', type: 'number', validation: Rule => Rule.min(1).max(10)},
-        {name: 'emotion', title: 'Emotional Intensity (1-10)', type: 'number', validation: Rule => Rule.min(1).max(10)},
-        {name: 'abstraction', title: 'Abstraction (1-10)', type: 'number', validation: Rule => Rule.min(1).max(10)},
-      ]
+        list: Object.keys(rooms).map((value) => ({ value, title: value[0].toUpperCase() + value.slice(1) })),
+        layout: 'radio',
+        direction: 'horizontal',
+      },
+      validation: (Rule) => Rule.required(),
     }),
   ],
+  orderings: [{ title: 'Newest first', name: 'newest', by: [{ field: '_createdAt', direction: 'desc' }] }],
   preview: {
-    select: {
-      title: 'title',
-      level: 'vulnerabilityLevel',
-      media: 'mainImage',
-    },
-    prepare(selection) {
-      const {level} = selection
-      return {
-        ...selection,
-        subtitle: `Level: ${level} - ${level <= 5 ? 'Raw/Failed' : 'Polished'}`,
-      }
-    }
-  }
+    select: { title: 'title', media: 'image', series: 'series', onSite: 'onSite', rights: 'rights' },
+    prepare: ({ title, media, series, onSite, rights }) => ({
+      title,
+      media,
+      subtitle: rights === 'unsure' ? 'Off the site: rights not sure' : onSite === false ? 'Off the site' : series,
+    }),
+  },
 })

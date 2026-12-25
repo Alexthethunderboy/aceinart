@@ -1,29 +1,37 @@
 'use client'
 
-/**
- * This configuration is used to for the Sanity Studio that’s mounted on the `/app/studio/[[...tool]]/page.tsx` route
- */
-
-// import {visionTool} from '@sanity/vision'
 import {defineConfig} from 'sanity'
 import {structureTool} from 'sanity/structure'
-
-// Go to https://www.sanity.io/docs/api-versioning to learn how API versioning works
-// import {apiVersion, dataset, projectId} from './sanity/env'
 import {dataset, projectId} from './sanity/env'
 import {schema} from './sanity/schema'
 
+const newest = (field: string) => [{field, direction: 'desc' as const}]
+
+/** Ace's editing room, served at /studio. */
 export default defineConfig({
+  title: 'Ace-in-art',
   basePath: '/studio',
   projectId,
   dataset,
-  // Add and edit the content schema in the './sanity/schema' folder
   schema,
   plugins: [
-    structureTool(),
-    // Vision is a tool that lets you query your content with GROQ in the studio
-    // https://www.sanity.io/docs/the-vision-plugin
-    // Temporarily disabled due to jsdom SSR issues with Next.js 16 + Turbopack
-    // visionTool({defaultApiVersion: apiVersion}),
+    structureTool({
+      title: 'Edit',
+      structure: (S) =>
+        S.list()
+          .title('Ace-in-art')
+          .items([
+            S.listItem().id('works').title('Works').child(S.documentTypeList('artwork').title('Works').defaultOrdering(newest('_createdAt'))),
+            S.listItem().id('shows').title('Shows').child(S.documentTypeList('show').title('Shows').defaultOrdering(newest('starts'))),
+            S.divider(),
+            S.listItem().id('contact').title('Contact and links').child(S.document().schemaType('contact').documentId('contact')),
+          ]),
+    }),
   ],
+  // There is one contact record: it can be published and undone, never copied, deleted or made twice.
+  document: {
+    actions: (prev, {schemaType}) =>
+      schemaType === 'contact' ? prev.filter(({action}) => action && ['publish', 'discardChanges', 'restore'].includes(action)) : prev,
+    newDocumentOptions: (prev) => prev.filter(({templateId}) => templateId !== 'contact'),
+  },
 })
