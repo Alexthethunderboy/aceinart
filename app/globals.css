@@ -45,14 +45,54 @@
   background-size: 100% 56px;
 }
 
-/* Notebook pages lie however they landed. Reaching for one turns it upright where scrolling can't. */
-.page {
-  rotate: var(--turn);
-  transition: rotate 450ms cubic-bezier(0.3, 1.4, 0.5, 1);
+/* The map's squared paper. */
+.map-ground {
+  background-color: white;
+  background-image: linear-gradient(rgb(11 11 13 / 0.13) 2px, transparent 0), linear-gradient(90deg, rgb(11 11 13 / 0.13) 2px, transparent 0);
+  background-size: 26px 26px;
 }
-.page:hover,
-.page:focus-visible {
-  rotate: 0deg;
+.trail-name {
+  color: var(--ink);
+}
+.castle {
+  fill: theme("colors.black");
+  transition: fill 150ms;
+}
+.work:hover .castle {
+  fill: var(--land);
+}
+/* The cross is always there, white on white. Browsers only let a visited link change colours. */
+.been path {
+  stroke: white;
+}
+.work:visited .been path {
+  stroke: theme("colors.black");
+}
+.whirl {
+  transition: rotate 600ms cubic-bezier(0.3, 0, 0.1, 1);
+}
+.group:hover > .whirl {
+  rotate: 1turn;
+}
+@media (min-width: 1024px) {
+  .trail-name {
+    color: theme("colors.black");
+  }
+}
+
+/* The list sets works in rows, each as wide as its shape asks for. */
+.works-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2.5rem 1.25rem;
+}
+.works-list > li {
+  flex: var(--ratio) 1 calc(var(--ratio) * clamp(10.5rem, 24vw, 24rem));
+}
+.works-list::after {
+  content: "";
+  flex: 999 1 0;
 }
 
 /* The two halves of a block word, and the slabs of the head, slip along the cut. */
@@ -80,10 +120,6 @@
   translate: 9px 0;
 }
 
-.names {
-  translate: -50% -50%;
-}
-
 /* Drawn eyes follow the pointer; PointerEyes supplies its position. */
 .pupil,
 .pupil-wide {
@@ -94,12 +130,6 @@
 }
 .pupil-wide {
   transform: translate(calc(var(--look-x, 0) * 15px), calc(var(--look-y, 0) * 4px));
-}
-
-/* A lit sign in Ace's letters. */
-.sign {
-  color: #ffd0cb;
-  filter: drop-shadow(0 0 3px #ff2a1a) drop-shadow(0 0 14px #ff2a1a);
 }
 
 /* On Ace's page the slabs hang loose, and each name leans towards you. */
@@ -114,10 +144,6 @@
 }
 .name-row:nth-child(even) {
   text-align: right;
-}
-
-.slit {
-  object-position: 50% 45%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -161,28 +187,11 @@
   }
 }
 
-/* Scrolling lights the neon and winds the names. Without support, both simply stay put. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .neon {
-      stroke-dasharray: 1;
-      animation: light linear both;
-      animation-timeline: view();
-      animation-range: entry 10% cover 45%;
-    }
-    .names {
-      animation: wind linear both;
-      animation-timeline: view();
-    }
-    .slit {
-      animation: scan linear both;
-      animation-timeline: view();
-    }
-    /* Pages roll upright as they pass the middle, so touch screens see it too. */
-    .page {
-      animation: roll linear both;
-      animation-timeline: view(inline);
-    }
+/* The neon switches on when its page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .neon {
+    stroke-dasharray: 1;
+    animation: light 1.4s cubic-bezier(0.3, 0, 0.1, 1) both;
   }
 }
 @keyframes light {
@@ -191,34 +200,6 @@
   }
   to {
     stroke-dashoffset: 0;
-  }
-}
-@keyframes roll {
-  from {
-    rotate: calc(var(--turn) * 1.4);
-  }
-  45%,
-  55% {
-    rotate: 0deg;
-  }
-  to {
-    rotate: calc(var(--turn) * -1.4);
-  }
-}
-@keyframes scan {
-  from {
-    object-position: 50% 0%;
-  }
-  to {
-    object-position: 50% 100%;
-  }
-}
-@keyframes wind {
-  from {
-    rotate: -70deg;
-  }
-  to {
-    rotate: 70deg;
   }
 }
 

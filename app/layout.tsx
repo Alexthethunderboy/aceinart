@@ -8,7 +8,7 @@ const body = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-body" }
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: "Ace-in-art", template: "%s | Ace-in-art" },
-  description: "Faces, neon, block letters and notebook pages by Ace.",
+  description: "A map of works by Ace: places, characters, heads and signals.",
   openGraph: { siteName: "Ace-in-art", type: "website", locale: "en_GB" },
   twitter: { card: "summary_large_image" },
 };

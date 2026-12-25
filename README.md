@@ -45,7 +45,9 @@ The site only reads published content and holds no access token. To use `/studio
 | --- | --- |
 | `app/(site)` | The pages |
 | `components` | The interactive pieces |
-| `lib/works.ts` | The first 11 works, built in |
+| `lib/works.ts` | The 29 built-in works: 18 on the map, 11 in the list only |
+| `lib/map.ts` | Where each work sits on the front-page map |
+| `tests` | Checks on the works and the map. Run `npm test` |
 | `lib/content.ts` | Reads Sanity and lays Ace's edits over the built-in works |
 | `lib/share-image.ts` | Draws the picture shown when a link is shared |
 | `lib/logo.json` | Every logo and letter shape, made by `scripts/build-logo.py` |

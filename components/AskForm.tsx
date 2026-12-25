@@ -9,7 +9,7 @@ const field =
   "min-h-14 w-full border-4 border-black bg-white px-3 text-xl font-bold text-black md:w-auto md:max-w-full md:text-4xl";
 
 /** Builds a first message to Ace. Nothing is sent or stored: the visitor copies it or opens their mail. */
-export function AskForm({ work, email }: { work?: string; email: string | null }) {
+export function AskForm({ work, email, link }: { work?: string; email: string | null; link: { label: string; url: string } }) {
   const [thing, setThing] = useState(things[0]);
   const [place, setPlace] = useState(places[0]);
   const [when, setWhen] = useState("");
@@ -82,7 +82,12 @@ export function AskForm({ work, email }: { work?: string; email: string | null }
           )}
         </div>
         <p role="status" className="mt-4 min-h-7">{status}</p>
-        {!email && <p>Ace&apos;s address isn&apos;t on this page yet. Copy your message and keep it ready.</p>}
+        {!email && (
+          <p>
+            Copy your message, then paste it to{" "}
+            <a href={link.url} className="inline-block py-2 font-bold text-acid underline underline-offset-4 hover:no-underline">Ace on {link.label}</a>.
+          </p>
+        )}
       </section>
     </div>
   );

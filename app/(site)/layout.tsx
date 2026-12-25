@@ -2,10 +2,10 @@ import Link from "next/link";
 import { BlockWord, Head } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
 import { PointerEyes } from "@/components/PointerEyes";
-import { getContact } from "@/lib/content";
+import { getContact, getShows } from "@/lib/content";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const { links } = await getContact();
+  const [{ links }, { current, past }] = await Promise.all([getContact(), getShows()]);
   return (
     <div className="min-h-screen bg-black font-sans text-lg leading-relaxed">
       <a href="#main" className="sr-only z-30 bg-black px-4 py-3 text-white focus:not-sr-only focus:absolute focus:left-4 focus:top-28">
@@ -15,7 +15,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <Link href="/" aria-label="Ace-in-art, home" className="head-link bg-acid p-3 text-black focus-visible:-outline-offset-4">
           <Head className="h-14 w-auto md:h-20" />
         </Link>
-        <Nav />
+        <Nav hasShows={current.length + past.length > 0} />
       </header>
       <main id="main" tabIndex={-1} className="outline-none">{children}</main>
       <PointerEyes />
@@ -32,8 +32,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
         <div className="mt-10 flex flex-wrap justify-between gap-x-12 gap-y-2 text-base">
           <p>All works © Ace (Achilihu Chinedu Emmanuel)</p>
-          {!!links?.length && (
-            <ul className="flex flex-wrap gap-x-8">
+          <ul className="flex flex-wrap gap-x-8">
               {links.map(({ label, url }) => (
                 <li key={url}>
                   <a href={url} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4 hover:no-underline">
@@ -42,7 +41,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                 </li>
               ))}
             </ul>
-          )}
         </div>
       </footer>
     </div>

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { AskForm } from "@/components/AskForm";
 import { BlockWord } from "@/components/Logo";
 import { getContact, getWorks } from "@/lib/content";
+import { fullTitle } from "@/lib/works";
 
 export const metadata: Metadata = {
   title: "Ask Ace",
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 export default async function AskPage({ searchParams }: { searchParams: Promise<{ about?: string | string[] }> }) {
   const { about } = await searchParams;
-  const [works, { email }] = await Promise.all([getWorks(), getContact()]);
+  const [works, { email, links }] = await Promise.all([getWorks(), getContact()]);
   const work = works.find(({ slug }) => slug === about);
 
   return (
@@ -23,7 +24,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
       </h1>
       {work && <Image src={work.image} alt={work.alt} sizes="12rem" className="mt-10 h-auto w-32 md:w-48" />}
       <div className="mt-12 md:mt-16">
-        <AskForm key={work?.slug} work={work?.title} email={email} />
+        <AskForm key={work?.slug} work={work && fullTitle(work)} email={email} link={links[0]} />
       </div>
     </div>
   );

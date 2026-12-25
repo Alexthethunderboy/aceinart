@@ -61,6 +61,7 @@ function toWork(record: WorkRecord, base?: Work): Work | undefined {
   const image = record.image ? toImage(record.image) : base?.image;
   if (!title || !medium || !image) return undefined;
   return {
+    ...base,
     slug: record.slug,
     title,
     medium,
@@ -70,7 +71,7 @@ function toWork(record: WorkRecord, base?: Work): Work | undefined {
     room: record.room && record.room in rooms ? (record.room as keyof typeof rooms) : (base?.room ?? "black"),
     year: record.year ?? base?.year,
     size: record.size ?? base?.size,
-    note: record.note ?? undefined,
+    note: record.note ?? base?.note,
     availability: record.availability ?? undefined,
   };
 }
@@ -121,6 +122,10 @@ const contactQuery = defineQuery(`*[_id == "contact"][0] {
   email, "links": links[defined(label) && string::startsWith(url, "https://")] { label, url }
 }`);
 
-export function getContact() {
-  return read<Contact>(contactQuery, { email: null, links: null });
+export const instagram = { label: "Instagram", url: "https://www.instagram.com/ace__in__art/" };
+
+/** How to reach Ace. His Instagram stands in until he adds links of his own. */
+export async function getContact() {
+  const { email, links } = await read<Contact>(contactQuery, { email: null, links: null });
+  return { email, links: links?.length ? links : [instagram] };
 }

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BlockWord } from "@/components/Logo";
-import { WorkRow } from "@/components/WorkRow";
+import { WorkFigure } from "@/components/WorkFigure";
 import { getWorks } from "@/lib/content";
 import { seriesNames } from "@/lib/options";
 
 export const metadata: Metadata = {
   title: "Work",
   alternates: { canonical: "/work" },
-  description: "Every work by Ace on this site: portraits, notebook pages and whatever came next.",
+  description: "Every work by Ace on this site, whole and in one list.",
 };
 
 export default async function WorkIndex({ searchParams }: { searchParams: Promise<{ show?: string | string[] }> }) {
@@ -23,10 +23,10 @@ export default async function WorkIndex({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <div className="bg-acid px-4 pb-6 pt-28 text-black md:px-8 md:pt-40">
+      <div className="bg-acid px-4 pb-6 pt-28 text-black md:px-8 md:pt-32">
         <h1>
           <span className="sr-only">Work</span>
-          <BlockWord text="WORK" className="w-full" />
+          <BlockWord text="WORK" className="h-20 w-auto md:h-28" />
         </h1>
         <nav aria-label="Filter works" className="mt-8">
           <ul className="flex flex-wrap gap-2">
@@ -36,7 +36,7 @@ export default async function WorkIndex({ searchParams }: { searchParams: Promis
                   href={filter.series ? `/work?show=${filter.series.toLowerCase()}` : "/work"}
                   scroll={false}
                   aria-current={filter === active ? "true" : undefined}
-                  className="flex min-h-12 items-center border-4 border-black px-4 text-xl font-bold hover:bg-white aria-[current=true]:bg-black aria-[current=true]:text-acid focus-visible:-outline-offset-8"
+                  className="flex min-h-12 items-center border-4 border-black px-3 font-bold md:px-4 md:text-xl hover:bg-white aria-[current=true]:bg-black aria-[current=true]:text-acid focus-visible:-outline-offset-8"
                 >
                   {filter.label} {works.filter((w) => !filter.series || w.series === filter.series).length}
                 </Link>
@@ -46,10 +46,11 @@ export default async function WorkIndex({ searchParams }: { searchParams: Promis
         </nav>
       </div>
 
-      <ul>
-        {shown.map((work, i) => (
-          <li key={work.slug}>
-            <WorkRow work={work} index={i} />
+      {/* Rows fill the width while every picture keeps its own shape. */}
+      <ul className="works-list bg-white px-4 py-10 text-black md:px-8">
+        {shown.map((work) => (
+          <li key={work.slug} style={{ "--ratio": work.image.width / work.image.height } as React.CSSProperties}>
+            <WorkFigure work={work} sizes="(min-width: 768px) 33vw, 50vw" />
           </li>
         ))}
       </ul>

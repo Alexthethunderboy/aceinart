@@ -4,18 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
+  { href: "/", label: "Map" },
   { href: "/work", label: "Work" },
   { href: "/shows", label: "Shows" },
   { href: "/ace", label: "Ace" },
   { href: "/ask", label: "Ask" },
 ];
 
-export function Nav() {
+export function Nav({ hasShows }: { hasShows: boolean }) {
   const path = usePathname();
   return (
     <nav aria-label="Main">
       <ul className="flex bg-black text-white">
-        {links.map(({ href, label }) => (
+        {links.filter(({ href }) => hasShows || href !== "/shows").map(({ href, label }) => (
           <li key={href}>
             <Link
               href={href}

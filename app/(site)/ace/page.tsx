@@ -40,7 +40,7 @@ export default async function AcePage() {
           <Head className="head-loose w-[86vw] md:h-[78svh] md:w-auto md:max-w-[52vw]" />
         </h1>
         <p className="text-3xl font-bold leading-[1.1] tracking-[-0.02em] md:text-[3.1vw]">
-          This is his name. A is the crown, C holds the eyes, E is the teeth. He draws, paints, edits
+          This is his name. A is the crown, C holds the eyes, E is the teeth. He draws, edits
           photographs and builds letters.
         </p>
       </section>
