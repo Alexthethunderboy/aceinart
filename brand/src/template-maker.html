@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ace-in-art template maker</title>
+<style>
+/*FONTS*/
+:root{--black:#0B0B0D;--acid:#FFE600;--violet:#8C82FF;--page:#E6E2CB;--pen:#2A1668;--red:#FF3B24}
+*{box-sizing:border-box;margin:0}
+body{font:17px/1.45 Bricolage,Arial,sans-serif;color:var(--black);background:var(--page);display:grid;grid-template-columns:400px 1fr;min-height:100vh}
+aside{background:#fff;padding:24px;height:100vh;overflow:auto;position:sticky;top:0}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header svg{width:44px;flex:none}
+h1{font-size:24px;line-height:1.1;letter-spacing:-.02em}h2{font-size:21px;line-height:1.2;letter-spacing:-.02em;margin:28px 0 6px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button{font:inherit;font-weight:700;color:inherit;border:2px solid var(--black);background:#fff;padding:9px 12px;cursor:pointer;text-align:left}
+button:hover{background:var(--acid)}button[aria-pressed=true]{background:var(--black);color:var(--acid)}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.field{margin-top:16px}label,legend{font-weight:700;display:block;padding:0}small{display:block;font-size:15px}
+input[type=text],textarea{font:inherit;width:100%;border:2px solid var(--black);padding:9px 10px;margin-top:4px;background:#fff;color:inherit;border-radius:0}
+textarea{resize:vertical}
+input[type=range]{width:100%;accent-color:var(--black);height:28px}input[type=file]{font:inherit;font-size:15px;width:100%;margin-top:6px}
+fieldset{border:0;padding:0;min-width:0}.colours{display:flex;gap:6px;margin-top:6px}
+.colours input{appearance:none;width:44px;height:44px;border:2px solid var(--black);background:var(--c);cursor:pointer}
+.colours input:checked{box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 7px var(--black)}
+.slide{display:grid;grid-template-columns:96px 1fr;align-items:center;font-size:15px}.slide label{font-weight:400}
+.tick{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:15px}.tick label{font-weight:400}
+main{padding:32px;display:flex;flex-wrap:wrap;gap:32px;align-content:flex-start;align-items:flex-start}
+figure{max-width:100%}canvas{display:block;max-width:100%;touch-action:none}canvas.drag{cursor:grab}
+.sheet{position:relative}.trim{position:absolute;border:1px dashed var(--red);pointer-events:none}
+figcaption{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#notes{flex-basis:100%;font-weight:700}#notes p{background:var(--acid);padding:10px 14px;margin-bottom:6px}#notes:empty{display:none}
+#hint{flex-basis:100%;max-width:62ch}
+@media(max-width:820px){body{display:block}aside{height:auto;position:static}main{padding:20px}}
+</style>
+<aside>
+  <header><span id="mark"></span><h1>Ace-in-art<br>template maker</h1></header>
+  <nav aria-label="Templates"></nav>
+  <form autocomplete="off" onsubmit="return false"></form>
+</aside>
+<main><div id="notes" role="status"></div><p id="hint"></p></main>
+<script>
+"use strict";
+const SAMPLES = {/*SAMPLES*/};
+const PIECES = {
+  crown: { height: 40, at: [0, 0], path: "M0 40V24H18V12H40V0H80V12H102V24H120V40H84V30H36V40ZM60 8L48 22H72Z" },
+  eyes: { height: 48, at: [9, 46], path: "M0 0H120V11H12V37H120V48H0ZM26 17H50V31H26ZM76 14H104V34H76ZM88 20H98V30H88Z" },
+  teeth: { height: 36, at: [0, 100], path: "M0 0H120V36H98V15H71V36H49V15H22V36H0Z" },
+};
+const COLOURS = { acid: "#FFE600", violet: "#8C82FF", red: "#FF3B24", page: "#E6E2CB", white: "#FFFFFF", black: "#0B0B0D" };
+const PEN = "#2A1668";
+/** The ink that reads on each colour. `loud` is for block letters, `calm` for sentences. */
+const inkOn = (name) => name === "black" ? { loud: COLOURS.acid, calm: "#fff" } : name === "page" ? { loud: PEN, calm: PEN } : { loud: COLOURS.black, calm: COLOURS.black };
+const $ = (query) => document.querySelector(query);
+const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
+
+/* ---------- Drawing ---------- */
+
+/** Everything a template can put on its page. Sizes are pixels for posts and millimetres for print. */
+class Sheet {
+  constructor(ctx, k, values, photos, notes, hole) { Object.assign(this, { ctx, k, v: values, photos, notes, hole }); }
+  flood(colour, x, y, w, h) { this.ctx.fillStyle = COLOURS[colour] ?? colour; this.ctx.fillRect(x, y, w, h); }
+  /** Letters are set at their real pixel size, because browsers round very small ones. */
+  type(text, font, size, x, baseline, colour, spacing = 0) {
+    const { ctx, k } = this;
+    ctx.save();
+    ctx.scale(1 / k, 1 / k);
+    ctx.font = font.replace("SIZE", `${size * k}px`);
+    ctx.letterSpacing = `${spacing * size * k}px`;
+    ctx.fillStyle = colour;
+    ctx.fillText(text, x * k, baseline * k);
+    ctx.restore();
+  }
+  measure(text, font, spacing = 0) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = font.replace("SIZE", "1000px");
+    ctx.letterSpacing = `${spacing * 1000}px`;
+    const m = ctx.measureText(text);
+    ctx.restore();
+    return { advance: m.width / 1000, left: -m.actualBoundingBoxLeft / 1000, right: m.actualBoundingBoxRight / 1000, up: m.actualBoundingBoxAscent / 1000, down: Math.max(0, m.actualBoundingBoxDescent / 1000) };
+  }
+  /** Block letters on one line, as wide as allowed. Returns the space they took. */
+  block(text, x, top, width, maxHeight, colour) {
+    text = text.trim().normalize("NFC");
+    if (!text) return { width: 0, height: 0 };
+    for (const ch of new Set(text)) if (ch !== " " && !LETTERS.has(ch)) this.notes.add(`The block letters don't have “${ch}”.`);
+    const m = this.measure(text, BLOCKS);
+    const size = Math.min(width / (m.right - m.left), maxHeight / (m.up + m.down));
+    this.type(text, BLOCKS, size, x - m.left * size, top + m.up * size, colour);
+    if (size * this.smallest < 40) this.notes.add(`“${text}” is getting small. Fewer words will hit harder.`);
+    return { width: (m.right - m.left) * size, height: (m.up + m.down) * size };
+  }
+  /** Lines of block letters that fill a box together. */
+  stack(text, x, top, width, height, gap, colour) {
+    const lines = text.split("\n").map((line) => line.trim().normalize("NFC")).filter(Boolean);
+    if (!lines.length) return { width: 0, height: 0, top };
+    const natural = lines.map((line) => { const m = this.measure(line, BLOCKS); return (width / (m.right - m.left)) * (m.up + m.down); });
+    const room = height - gap * (lines.length - 1);
+    let low = 0, high = room;
+    for (let i = 0; i < 30; i++) {
+      const cap = (low + high) / 2;
+      if (natural.reduce((sum, n) => sum + Math.min(n, cap), 0) > room) high = cap; else low = cap;
+    }
+    let last;
+    for (const line of lines) { last = { ...this.block(line, x, top, width, low, colour), top }; top += last.height + gap; }
+    return last;
+  }
+  /** Sentences, wrapped, made a little smaller if they need it. `top` is the top of the capitals. */
+  say(text, x, top, size, width, maxLines, colour, { weight = 800, spacing = -0.03, leading = 1, fromBottom = false } = {}) {
+    const font = `${weight} SIZE Bricolage, Arial, sans-serif`;
+    const wrap = (at) => {
+      const lines = [];
+      for (const part of text.trim().split("\n")) {
+        let line = "";
+        for (const word of part.split(/\s+/)) {
+          const longer = line ? `${line} ${word}` : word;
+          if (line && this.measure(longer, font, spacing).advance * at > width) { lines.push(line); line = word; } else line = longer;
+        }
+        lines.push(line);
+      }
+      return lines;
+    };
+    const fits = (lines, at) => lines.length <= maxLines && lines.every((line) => this.measure(line, font, spacing).advance * at <= width);
+    let at = size, lines = wrap(at);
+    while (!fits(lines, at) && at > size * 0.55) lines = wrap((at *= 0.96));
+    if (!fits(lines, at)) this.notes.add(`“${text.trim().slice(0, 30)}…” is too long to fit. Cut some words.`);
+    lines = lines.slice(0, maxLines);
+    const first = fromBottom ? top - (lines.length - 1) * at * leading : top + at * 0.7;
+    lines.forEach((line, i) => this.type(line, font, at, x, first + i * at * leading, colour, spacing));
+    return { size: at, bottom: first + (lines.length - 1) * at * leading };
+  }
+  piece(name, x, y, width, colour) { this.shape(PIECES[name].path, x, y, width / 120, colour); }
+  logo(x, y, width, colour) { for (const { at, path } of Object.values(PIECES)) this.shape(path, x + (at[0] * width) / 129, y + (at[1] * width) / 129, width / 129, colour); }
+  shape(path, x, y, scale, colour) {
+    const { ctx } = this;
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.fillStyle = colour; ctx.fill(new Path2D(path), "evenodd"); ctx.restore();
+  }
+  rule(x, y, width, colour) { this.flood(colour, x, y, width, 0.35); }
+  /** A label, its writing line, and the answer sitting on the line if there is one. */
+  answer(label, x, lineX, y, width, text, colour, size = 3.5) {
+    this.type(label, "700 SIZE Bricolage, Arial, sans-serif", size, x, y - 1, colour);
+    this.rule(lineX, y, width, colour);
+    if (text?.trim()) this.say(text.replaceAll("\n", " "), lineX + 1, y - 1.4, size * 1.3, width - 2, 1, colour, { weight: 500, spacing: 0, fromBottom: true });
+  }
+  /** Where a picture lands when it covers a box. */
+  place(photo, [x, y, w, h]) {
+    const { img } = photo, scale = Math.max(w / img.width, h / img.height) * photo.zoom;
+    return { x: x + (w - img.width * scale) * photo.x, y: y + (h - img.height * scale) * photo.y, w: img.width * scale, h: img.height * scale, scale };
+  }
+  picture(key, box, shift = 0, clip = box) {
+    const { ctx } = this, photo = this.photos[key];
+    if (this.hole) return ctx.clearRect(...clip);
+    const p = this.place(photo, box);
+    if (p.scale * this.sharpness > 1.6) this.notes.add("A picture is too small for this size and will look soft. Use a bigger one if you have it.");
+    ctx.save(); ctx.beginPath(); ctx.rect(...clip); ctx.clip();
+    ctx.drawImage(photo.img, p.x + shift, p.y, p.w, p.h);
+    ctx.restore();
+    (this.boxes ??= []).push({ key, box });
+  }
+  /** One picture in three level strips, the middle one slid across. */
+  cut(key, width, height) {
+    const slide = width * 0.046, third = height / 3, box = [-slide, 0, width + slide * 2, height];
+    for (const i of [0, 1, 2]) this.picture(key, box, i === 1 ? slide : 0, [0, Math.floor(i * third), width, Math.ceil(third) + 1]);
+  }
+  /** A strip redrawn as square dots, so a small photo stays sharp on a poster. */
+  dots(key, box, colour) {
+    const COLUMNS = 156, ROWS = 45, photo = this.photos[key], [x, y, w, h] = box;
+    const small = el("canvas", { width: COLUMNS, height: ROWS }), draw = small.getContext("2d", { willReadFrequently: true });
+    const p = this.place(photo, [0, 0, COLUMNS, ROWS]);
+    draw.imageSmoothingQuality = "high";
+    draw.fillStyle = "#fff"; draw.fillRect(0, 0, COLUMNS, ROWS);
+    draw.drawImage(photo.img, p.x, p.y, p.w, p.h);
+    const { data } = draw.getImageData(0, 0, COLUMNS, ROWS);
+    let light = Array.from({ length: COLUMNS * ROWS }, (_, i) => 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]);
+    if (photo.drawing) { // lift the shadows on the paper, leaving only ink
+      const raw = light, R = 6;
+      light = raw.map((value, i) => {
+        const cx = i % COLUMNS, cy = Math.floor(i / COLUMNS);
+        let paper = 0;
+        for (let yy = Math.max(0, cy - R); yy <= Math.min(ROWS - 1, cy + R); yy++) for (let xx = Math.max(0, cx - R); xx <= Math.min(COLUMNS - 1, cx + R); xx++) paper = Math.max(paper, raw[yy * COLUMNS + xx]);
+        return 255 + value - paper;
+      });
+    }
+    const sorted = [...light].sort((a, b) => a - b), low = sorted[Math.floor(sorted.length * 0.04)], high = sorted[Math.floor(sorted.length * (photo.drawing ? 0.7 : 0.96))];
+    const cell = w / COLUMNS, { ctx } = this;
+    ctx.fillStyle = colour;
+    light.forEach((value, i) => {
+      const side = Math.sqrt(1 - Math.min(1, Math.max(0, (value - low) / (high - low || 1))));
+      if (side > 0.22) ctx.fillRect(x + ((i % COLUMNS) + (1 - side) / 2) * cell, y + (Math.floor(i / COLUMNS) + (1 - side) / 2) * cell, side * cell, side * cell);
+    });
+    (this.boxes ??= []).push({ key, box });
+  }
+}
+const BLOCKS = "400 SIZE Blocks, Arial";
+const LETTERS = new Set("/*LETTERS*/");
+
+/* ---------- Templates ---------- */
+
+const words = (key, label, value, help) => ({ key, label, value, help });
+const lines = (key, label, value, help, rows = 2) => ({ key, label, value, help, rows });
+const colour = (key, label, value) => ({ key, label, value, colour: true });
+const photo = (key, label, sample, more = {}) => ({ key, label, sample, x: 0.5, y: 0.5, zoom: 1, ...more });
+const POST = [1080, 1350], STORY = [1080, 1920];
+
+const TEMPLATES = [
+  { id: "new-work", name: "New work", hint: "One picture makes a three-swipe post and a story. Post them in order: say it, cut it, show it whole.",
+    fields: [lines("shout", "First swipe", "MADE\nan\nOTHER\nONE", "One to four short lines. Capitals sit straight, small letters get cut.", 4), colour("flood", "First swipe colour", "red"),
+      words("title", "Title", "Block face"), lines("medium", "What it is", "Pen and pencil on ruled paper."), words("band", "Story words", "NEW one"), colour("bandColour", "Story band colour", "acid")],
+    photos: [photo("work", "The work", "block")],
+    pages: [
+      { name: "Say it", size: POST, draw(s) {
+        const ink = inkOn(s.v.flood).loud;
+        s.flood(s.v.flood, 0, 0, 1080, 1350);
+        const last = s.stack(s.v.shout, 60, 70, 960, 1210, 44, ink);
+        if (last.width < 660 && last.height > 100) s.piece("eyes", 735, last.top + last.height / 2 - 78, 390, ink);
+      } },
+      { name: "Cut it", size: POST, draw(s) { s.cut("work", 1080, 1350); } },
+      { name: "Show it whole", size: POST, draw(s) {
+        const { img } = s.photos.work, across = (1350 * img.width) / img.height, tall = across <= 660;
+        s.flood("black", 0, 0, 1080, 1350);
+        const h = tall ? 1350 : Math.min(1010, (1080 * img.height) / img.width), w = (h * img.width) / img.height;
+        s.ctx.drawImage(img, tall ? 1080 - w : (1080 - w) / 2, 0, w, h);
+        if ((h / img.height) * s.sharpness > 1.6) s.notes.add("A picture is too small for this size and will look soft. Use a bigger one if you have it.");
+        if (tall) { s.say(s.v.title, 56, 70, 96, 1080 - w - 100, 4, "#fff"); s.say(s.v.medium, 56, 1286, 34, 1080 - w - 100, 5, "#fff", { weight: 400, spacing: 0, leading: 1.3, fromBottom: true }); }
+        else { const t = s.say(s.v.title, 56, h + 60, 96, 968, 1, "#fff"); s.say(s.v.medium, 56, t.bottom + 44, 38, 968, 3, "#fff", { weight: 400, spacing: 0, leading: 1.3 }); }
+      } },
+      { name: "Story", size: STORY, draw(s) {
+        s.cut("work", 1080, 1920);
+        s.flood(s.v.bandColour, 0, 270, 1080, 260);
+        s.block(s.v.band, 60, 310, 960, 180, inkOn(s.v.bandColour).loud);
+      } },
+    ] },
+  { id: "wrong-face", name: "Wrong face", hint: "Three strips from three works: hair, eyes, mouth. Line the noses up roughly. Only cut your own work.",
+    fields: [words("top", "Top words", "WHO IS"), words("bottom", "Bottom words", "this?"), colour("flood", "Colour", "violet")],
+    photos: [photo("hair", "Top strip", "spike", { y: 0.36 }), photo("eyes", "Middle strip", "block", { y: 0.42 }), photo("mouth", "Bottom strip", "crown", { y: 0.6 })],
+    pages: [{ name: "Post", size: POST, draw(s) {
+      const ink = inkOn(s.v.flood).loud;
+      s.flood(s.v.flood, 0, 0, 1080, 1350);
+      s.block(s.v.top, 70, 72, 940, 260, ink);
+      ["hair", "eyes", "mouth"].forEach((key, i) => s.picture(key, [0, 290 + i * 270, 1080, 270]));
+      s.block(s.v.bottom, 86, 1144, 908, 150, ink);
+    } }] },
+  { id: "one-line", name: "One picture, one line", hint: "Say one true, odd thing about the picture. No exclamation marks.",
+    fields: [lines("line", "The line", "He gives the\nmargins eyes."), colour("flood", "Colour", "page")],
+    photos: [photo("work", "The work", "block", { y: 0.38 })],
+    pages: [{ name: "Post", size: POST, draw(s) {
+      const ink = inkOn(s.v.flood);
+      s.flood(s.v.flood, 0, 0, 1080, 1350);
+      s.picture("work", [0, 0, 1080, 1060]);
+      s.say(s.v.line, 56, 1130, 84, 680, 2, ink.calm);
+      s.piece("eyes", 815, 1146, 300, ink.loud);
+    } }] },
+  { id: "ask", name: "Ask Ace", hint: "For anything you're selling. No price, no pressure.",
+    fields: [words("shout", "Post words", "ASK ACE"), words("line", "Post line", "See something you want?"), colour("flood", "Post colour", "acid"),
+      lines("storyShout", "Story words", "WANT\none?"), words("storyLine", "Story line", "Ask Ace."), colour("storyFlood", "Story colour", "violet")],
+    photos: [],
+    pages: [
+      { name: "Post", size: POST, draw(s) {
+        const ink = inkOn(s.v.flood);
+        s.flood(s.v.flood, 0, 0, 1080, 1350);
+        s.piece("crown", -40, 70, 1000, ink.loud); s.piece("eyes", 150, 453, 1000, ink.loud);
+        s.block(s.v.shout, 60, 920, 960, 210, ink.loud);
+        s.say(s.v.line, 62, 1214, 66, 956, 1, ink.calm);
+      } },
+      { name: "Story", size: STORY, draw(s) {
+        const ink = inkOn(s.v.storyFlood);
+        s.flood(s.v.storyFlood, 0, 0, 1080, 1920);
+        s.stack(s.v.storyShout, 90, 310, 900, 600, 60, ink.loud);
+        s.piece("eyes", 205, 990, 1000, ink.loud);
+        s.say(s.v.storyLine, 92, 1452, 92, 896, 1, ink.calm);
+      } },
+    ] },
+  { id: "label", name: "Label", hint: "Sits beside the work, 120 by 80 mm. Leave the year or size empty to get a line you can write on.",
+    fields: [words("title", "Title", "Block face"), words("medium", "What it is", "Pen and pencil on ruled paper"), words("year", "Year", ""), words("size", "Size", ""), words("line", "One straight-faced line", "He gives the margins eyes.")],
+    photos: [],
+    pages: [{ name: "Label", mm: [126, 86], home: true, draw(s) {
+      const ink = COLOURS.black, plain = { weight: 400, spacing: 0, leading: 1.45 };
+      s.flood("white", 0, 0, 126, 86);
+      const long = s.measure(s.v.title, "800 SIZE Bricolage, Arial, sans-serif", -0.03).advance * 7 > 104;
+      s.say(s.v.title, 11, 13.5, long ? 7 : 12.5, 104, long ? 2 : 1, ink);
+      s.type("Ace", "800 SIZE Bricolage, Arial, sans-serif", 4.4, 11, 32.6, ink);
+      s.type("(Achilihu Chinedu Emmanuel)", "400 SIZE Bricolage, Arial, sans-serif", 4.4, 20, 32.6, ink);
+      s.say(s.v.medium, 11, 35.9, 4.4, 104, 1, ink, plain);
+      s.answer("Year", 11, 21, 51, 26, s.v.year, ink); s.answer("Size", 52, 61, 51, 54, s.v.size, ink);
+      s.say(s.v.line, 11, 73, 4.4, 78, 2, ink, { ...plain, fromBottom: true });
+      s.piece("eyes", 95, 62.7, 32, ink);
+    } }] },
+  { id: "certificate", name: "Certificate", hint: "Print it, sign it, then cut along the dashes, straight through the eyes. The buyer keeps the top and you keep the bottom. Anything left empty becomes a line to write on. This one is never saved, so owners stay private.",
+    fields: [words("title", "Title", ""), words("medium", "Medium", ""), words("size", "Size", ""), words("year", "Year", ""), words("number", "Number", ""), words("of", "Out of", ""), words("date", "Date", ""), words("owner", "Owner", "", "Only on the half you keep.")],
+    photos: [], secret: true,
+    pages: [{ name: "Certificate", mm: [303, 216], home: true, draw(s) {
+      const { v } = s, a = (...rest) => s.answer(...rest, PEN);
+      s.flood("page", 0, 0, 303, 216);
+      s.logo(184, 89.8, 98, PEN);
+      s.block("THIS one IS REAL", 18, 19, 266, 40, PEN);
+      s.say("Ace made this work. He signs here and cuts this page in two.", 18, 56, 5.6, 200, 1, PEN, { weight: 400, spacing: 0 });
+      a("Title", 18, 40, 79, 130, v.title); a("Medium", 18, 40, 92, 130, v.medium);
+      a("Size", 18, 40, 105, 54, v.size); a("Year", 101, 113, 105, 57, v.year);
+      a("Number", 18, 40, 118, 22, v.number); a("of", 65, 72, 118, 22, v.of); a("Date", 101, 113, 118, 57, v.date);
+      a("Signed", 18, 40, 134, 130, "");
+      for (const [from, to] of [[0, 178], [288, 303]]) for (let x = from; x < to; x += 1.8) s.flood(PEN, x, 142.85, 0.9, 0.3);
+      s.say("You keep the top. Ace keeps the bottom.\nIf the two halves make a face, it's real.", 18, 152, 7, 155, 2, PEN);
+      a("Title", 18, 40, 178, 130, v.title); a("Number", 18, 40, 190, 54, [v.number, v.of].filter((n) => n.trim()).join(" of ")); a("Date", 101, 113, 190, 57, v.date);
+      a("Owner", 18, 40, 202, 130, v.owner);
+    } }] },
+  { id: "card", name: "Card back", hint: "Goes behind the three card fronts: crown, eyes and teeth. Leave a line empty to write on it by hand.",
+    fields: [words("find", "Find me", "", "A handle or web address"), words("write", "Write to me", "", "An email or number you're happy to share")],
+    photos: [],
+    pages: [{ name: "Card back", mm: [91, 61], home: true, draw(s) {
+      const ink = COLOURS.black;
+      s.flood("white", 0, 0, 91, 61);
+      s.say("Ace-in-art", 9, 10.4, 9, 58, 1, ink);
+      s.say("Cut it. Put it back wrong.", 9, 20.6, 3.5, 60, 1, ink, { weight: 400, spacing: 0 });
+      s.shape(SMALL, 73, 9, 9 / 14, ink);
+      s.answer("Find me", 9, 30, 38.5, 52, s.v.find, ink, 3); s.answer("Write to me", 9, 30, 49.5, 52, s.v.write, ink, 3);
+    } }] },
+  { id: "poster", name: "Poster", hint: "A2. The three pictures are redrawn as square dots, so small photos stay sharp. Strong, dark shapes work best.",
+    fields: [words("top", "Top word", "LOOK"), words("bottom", "Bottom word", "again"), lines("facts", "Date and place", "", "If you fill this in, it takes the bottom word's spot.", 3), colour("flood", "Colour", "acid"), colour("eyesColour", "Colour behind the eyes", "violet")],
+    photos: [photo("hair", "Top strip", "block", { y: 0.17, drawing: true }), photo("eyes", "Middle strip", "crown", { y: 0.42, drawing: true }), photo("mouth", "Bottom strip", "block", { y: 0.56, drawing: true })],
+    pages: [{ name: "Poster", mm: [426, 600], dpi: 200, draw(s) {
+      const flood = s.v.flood, ink = inkOn(flood).loud;
+      s.flood(flood, 0, 0, 426, 600);
+      s.block(s.v.top, 22, 23, 382, 135, ink);
+      s.dots("hair", [0, 128, 426, 122.9], ink);
+      s.flood(s.v.eyesColour, 0, 250.9, 426, 122.9);
+      s.dots("eyes", [0, 250.9, 426, 122.9], inkOn(s.v.eyesColour).loud);
+      s.dots("mouth", [0, 373.8, 426, 122.9], ink);
+      const foot = flood === "black" ? "acid" : "black", mark = flood === "black" ? COLOURS.black : flood === "page" ? COLOURS.page : COLOURS[flood];
+      s.flood(foot, 0, 496.7, 426, 103.3);
+      if (s.v.facts.trim()) s.say(s.v.facts, 26, 519, 20, 310, 3, mark, { leading: 1.1 });
+      else s.block(s.v.bottom, 26, 515, 240, 76, mark);
+      s.logo(353, 515.7, 52, mark);
+    } }] },
+];
+const SMALL = "/*SMALL*/";
+
+/* ---------- Making files ---------- */
+
+const pageSize = (page) => page.size ?? page.mm;
+/** Draws one page. `k` is output pixels for each unit of the page. */
+function render(canvas, template, page, k, { hole = false } = {}) {
+  const [w, h] = pageSize(page), notes = new Set();
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.scale(k, k);
+  const sheet = new Sheet(ctx, k, template.values, template.pictures, notes, hole);
+  sheet.sharpness = page.mm ? 150 / 25.4 : 1; // real pixels wanted for each unit
+  sheet.smallest = page.mm ? 96 / 25.4 * 1.6 : 1;
+  page.draw(sheet);
+  return { notes, boxes: sheet.boxes ?? [] };
+}
+function save(blob, name) {
+  const link = el("a", { href: URL.createObjectURL(blob), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+const fileName = (template, page, ending) => `aceinart-${template.id}${template.pages.length > 1 ? `-${template.pages.indexOf(page) + 1}-${page.name.toLowerCase().replaceAll(" ", "-")}` : ""}.${ending}`;
+async function png(template, page) {
+  const canvas = el("canvas");
+  render(canvas, template, page, 1);
+  return new Promise((done, fail) => canvas.toBlob((blob) => blob ? done(blob) : fail(new Error("no picture")), "image/png"));
+}
+/** A one-page PDF. For a print shop it keeps the 3 mm bleed; for home it sits on A4 with corner marks to cut along. */
+async function pdf(template, page, home) {
+  const BLEED = 3, [w, h] = page.mm, k = (page.dpi ?? 300) / 25.4, canvas = el("canvas");
+  render(canvas, template, page, k);
+  const { width, height } = canvas, ctx = canvas.getContext("2d");
+  const squeeze = new CompressionStream("deflate"), writer = squeeze.writable.getWriter(), squeezed = new Response(squeeze.readable).arrayBuffer();
+  for (let y = 0; y < height; y += 256) { // in bands, to go easy on memory
+    const rows = Math.min(256, height - y), { data } = ctx.getImageData(0, y, width, rows), rgb = new Uint8Array(width * rows * 3);
+    for (let i = 0, j = 0; i < data.length; i += 4) { rgb[j++] = data[i]; rgb[j++] = data[i + 1]; rgb[j++] = data[i + 2]; }
+    await writer.write(rgb);
+  }
+  await writer.close();
+  const image = new Uint8Array(await squeezed), pt = (mm) => ((mm * 72) / 25.4).toFixed(3);
+  const wide = w > h && w > 200, sheet = home ? (wide ? [297, 210] : [210, 297]) : [w, h];
+  const trim = [w - BLEED * 2, h - BLEED * 2], x = (sheet[0] - trim[0]) / 2, y = (sheet[1] - trim[1]) / 2, marks = [];
+  if (home) for (const cx of [x, x + trim[0]]) for (const cy of [y, y + trim[1]]) {
+    const sx = cx === x ? -1 : 1, sy = cy === y ? -1 : 1;
+    marks.push(`${pt(cx + sx * 2)} ${pt(cy)} m ${pt(cx + sx * 8)} ${pt(cy)} l`, `${pt(cx)} ${pt(cy + sy * 2)} m ${pt(cx)} ${pt(cy + sy * 8)} l`);
+  }
+  const clip = home ? `${pt(x)} ${pt(y)} ${pt(trim[0])} ${pt(trim[1])} re W n ` : "";
+  const content = `q ${clip}${pt(w)} 0 0 ${pt(h)} ${pt(x - BLEED)} ${pt(y - BLEED)} cm /I Do Q ${marks.length ? `0.5 w ${marks.join(" ")} S` : ""}`;
+  const box = [x, y, x + trim[0], y + trim[1]].map(pt).join(" "), all = [0, 0, ...sheet].map(pt).join(" ");
+  const parts = [], starts = [], encode = new TextEncoder();
+  let length = 0;
+  const add = (part) => { const bytes = typeof part === "string" ? encode.encode(part) : part; parts.push(bytes); length += bytes.length; };
+  const object = (head, stream) => { starts.push(length); add(`${starts.length} 0 obj\n${head}\n`); if (stream) { add("stream\n"); add(stream); add("\nendstream\n"); } add("endobj\n"); };
+  add("%PDF-1.4\n");
+  object("<</Type/Catalog/Pages 2 0 R>>");
+  object("<</Type/Pages/Kids[3 0 R]/Count 1>>");
+  object(`<</Type/Page/Parent 2 0 R/MediaBox[${all}]/BleedBox[${all}]/TrimBox[${box}]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>`);
+  object(`<</Length ${content.length}>>`, content);
+  object(`<</Type/XObject/Subtype/Image/Width ${width}/Height ${height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/FlateDecode/Length ${image.length}>>`, image);
+  const table = length;
+  add(`xref\n0 ${starts.length + 1}\n0000000000 65535 f \n${starts.map((s) => `${String(s).padStart(10, "0")} 00000 n \n`).join("")}trailer<</Size ${starts.length + 1}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF\n`);
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+/* ---------- The page itself ---------- */
+
+const STORE = "aceinart-templates";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { /* the words just start fresh */ }
+const remember = (template) => {
+  if (template.secret) return;
+  saved[template.id] = template.values;
+  try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* nothing to do: files still save */ }
+};
+const samples = {};
+function fresh(template, words = {}) {
+  template.values = Object.fromEntries(template.fields.map((f) => [f.key, f.colour && !COLOURS[words[f.key]] ? f.value : words[f.key] ?? f.value]));
+  template.pictures = Object.fromEntries(template.photos.map((p) => [p.key, { ...p, img: samples[p.sample] }]));
+}
+let current, views = [];
+const say = (...messages) => $("#notes").replaceChildren(...messages.map((text) => el("p", { textContent: text })));
+
+function paint() {
+  const notes = new Set();
+  for (const view of views) {
+    const wide = view.canvas.parentElement.clientWidth * Math.min(2, devicePixelRatio || 1);
+    const result = render(view.canvas, current, view.page, wide / pageSize(view.page)[0]);
+    view.boxes = result.boxes;
+    view.canvas.classList.toggle("drag", result.boxes.length > 0);
+    result.notes.forEach((note) => notes.add(note));
+  }
+  say(...notes);
+}
+function field(f) {
+  const id = `f-${f.key}`;
+  if (f.colour) {
+    const swatches = Object.entries(COLOURS).map(([name, value]) => {
+      const input = el("input", { type: "radio", name: f.key, value: name, checked: current.values[f.key] === name, title: name, ariaLabel: name });
+      input.style.setProperty("--c", value);
+      input.onchange = () => { current.values[f.key] = name; remember(current); paint(); };
+      return input;
+    });
+    return el("fieldset", { className: "field" }, el("legend", { textContent: f.label }), el("div", { className: "colours" }, ...swatches));
+  }
+  const input = el(f.rows ? "textarea" : "input", { id, value: current.values[f.key], ...(f.rows ? { rows: f.rows } : { type: "text" }) });
+  input.oninput = () => { current.values[f.key] = input.value; remember(current); paint(); };
+  const label = el("label", { htmlFor: id, textContent: f.label }), box = el("div", { className: "field" }, label, input);
+  if (f.help) { const help = el("small", { id: `${id}-help`, textContent: f.help }); label.after(help); input.setAttribute("aria-describedby", help.id); }
+  return box;
+}
+function photoField(p) {
+  const picture = current.pictures[p.key], id = `p-${p.key}`;
+  const file = el("input", { type: "file", id, accept: "image/*" });
+  file.onchange = async () => {
+    if (!file.files[0]) return;
+    try {
+      const img = await createImageBitmap(file.files[0]);
+      Object.assign(picture, { img, x: 0.5, y: 0.5, zoom: 1 });
+      sync(); paint();
+    } catch { say("That file didn't open as a picture. Try a JPG or PNG."); }
+  };
+  const box = el("fieldset", { className: "field" }, el("legend", { textContent: p.label }), file);
+  file.ariaLabel = `Choose a picture: ${p.label}`;
+  const sliders = [["x", "Left, right", 0, 1], ["y", "Up, down", 0, 1], ["zoom", "Closer", 1, 4]].map(([key, text, min, max]) => {
+    const slider = el("input", { type: "range", id: `${id}-${key}`, min, max, step: 0.01, value: picture[key] });
+    slider.oninput = () => { picture[key] = Number(slider.value); paint(); };
+    box.append(el("div", { className: "slide" }, el("label", { htmlFor: slider.id, textContent: text }), slider));
+    return [key, slider];
+  });
+  const sync = picture.sync = () => sliders.forEach(([key, slider]) => { slider.value = picture[key]; });
+  if ("drawing" in p) {
+    const tick = el("input", { type: "checkbox", id: `${id}-drawing`, checked: picture.drawing });
+    tick.onchange = () => { picture.drawing = tick.checked; paint(); };
+    box.append(el("div", { className: "tick" }, tick, el("label", { htmlFor: tick.id, textContent: "It's a drawing on paper" })));
+  }
+  return box;
+}
+function saver(text, make, name) {
+  const button = el("button", { type: "button", textContent: text });
+  button.onclick = async () => {
+    button.disabled = true; button.textContent = "Making it…";
+    await new Promise((done) => setTimeout(done, 30));
+    try { save(await make(), name); } catch (error) { console.error(error); say("That didn't save. Try again in an up-to-date Chrome, on a computer."); }
+    button.disabled = false; button.textContent = text;
+  };
+  return button;
+}
+function drag(view) {
+  const { canvas } = view;
+  let hold;
+  canvas.onpointerdown = (event) => {
+    const box = canvas.getBoundingClientRect(), scale = pageSize(view.page)[0] / box.width;
+    const x = (event.clientX - box.left) * scale, y = (event.clientY - box.top) * scale;
+    const hit = view.boxes.find(({ box: [bx, by, bw, bh] }) => x >= bx && x <= bx + bw && y >= by && y <= by + bh);
+    if (!hit) return;
+    hold = { ...hit, scale, x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+  };
+  canvas.onpointermove = (event) => {
+    if (!hold) return;
+    const picture = current.pictures[hold.key], p = Sheet.prototype.place(picture, hold.box);
+    for (const [axis, client, spare] of [["x", "clientX", hold.box[2] - p.w], ["y", "clientY", hold.box[3] - p.h]])
+      if (spare < -0.01) picture[axis] = Math.min(1, Math.max(0, picture[axis] + ((event[client] - hold[axis]) * hold.scale) / spare));
+    hold.x = event.clientX; hold.y = event.clientY;
+    picture.sync(); paint();
+  };
+  canvas.onpointerup = canvas.onpointercancel = () => { hold = undefined; };
+}
+function open(template) {
+  current = template;
+  for (const button of $("nav").children) button.ariaPressed = String(button.dataset.id === template.id);
+  const again = el("button", { type: "button", textContent: "Start this one again" });
+  again.onclick = () => { fresh(template); remember(template); open(template); };
+  $("form").replaceChildren(el("h2", { textContent: template.name }), ...template.fields.map(field), ...template.photos.map(photoField), el("div", { className: "field" }, again));
+  $("#hint").textContent = template.hint + (template.pages[0].mm ? " Everything outside the red dashes gets cut off." : "") + (template.photos.length ? " Drag a picture to move it." : "");
+  document.querySelectorAll("figure").forEach((figure) => figure.remove());
+  views = template.pages.map((page) => {
+    const canvas = el("canvas"), sheet = el("div", { className: "sheet" }, canvas), caption = el("figcaption");
+    const [w, h] = pageSize(page);
+    canvas.setAttribute("role", "img"); canvas.ariaLabel = `Preview: ${page.name}`;
+    const width = page.size ? (template.pages.length > 1 ? 380 : 540) : w > h ? 760 : 560;
+    sheet.style.width = `min(${width}px, calc(100vw - 40px))`;
+    if (page.mm) {
+      const line = el("div", { className: "trim" });
+      line.style.inset = `${(3 / h) * 100}% ${(3 / w) * 100}%`;
+      sheet.append(line);
+      caption.append(saver("PDF for a print shop", () => pdf(template, page, false), fileName(template, page, "pdf")));
+      if (page.home) caption.append(saver("PDF for A4 at home", () => pdf(template, page, true), fileName(template, page, "pdf").replace(".pdf", "-home.pdf")));
+    } else caption.append(saver(`Save “${page.name}”`, () => png(template, page), fileName(template, page, "png")));
+    $("main").append(el("figure", {}, sheet, caption));
+    const view = { page, canvas, boxes: [] };
+    drag(view);
+    return view;
+  });
+  paint();
+}
+const ready = (async () => {
+  $("#mark").innerHTML = `<svg viewBox="0 0 129 136" fill-rule="evenodd" aria-hidden="true">${Object.values(PIECES).map(({ at, path }) => `<path transform="translate(${at})" d="${path}"/>`).join("")}</svg>`;
+  await Promise.all([document.fonts.load("20px Blocks"), ...[400, 500, 700, 800].flatMap((weight) => ["Aa", "ọ₦"].map((text) => document.fonts.load(`${weight} 20px Bricolage`, text))),
+    ...Object.entries(SAMPLES).map(async ([name, src]) => { const img = el("img", { src }); await img.decode(); samples[name] = img; })]);
+  TEMPLATES.forEach((template) => {
+    fresh(template, saved[template.id]);
+    const button = el("button", { type: "button", textContent: template.name });
+    button.dataset.id = template.id;
+    button.onclick = () => open(template);
+    $("nav").append(button);
+  });
+  open(TEMPLATES[0]);
+  addEventListener("resize", paint);
+})();
+</script>
+</html>

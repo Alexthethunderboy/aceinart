@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60.5 -57 250 250" role="img"><title>Ace-in-art</title><style>
+.pupil{animation:look 4s cubic-bezier(.7,0,.1,1) infinite}
+@keyframes look{0%,12%,72%,100%{translate:0}18%,38%{translate:-7px 0}44%,60%{translate:-3px 3px}}
+.crown{animation:crown 4s cubic-bezier(.7,0,.1,1) infinite}
+@keyframes crown{0%,60%,82%,100%{translate:0}66%,76%{translate:12px}}
+.eyes{animation:eyes 4s cubic-bezier(.7,0,.1,1) infinite}
+@keyframes eyes{0%,62%,84%,100%{translate:0}68%,78%{translate:-12px}}
+.teeth{animation:teeth 4s cubic-bezier(.7,0,.1,1) infinite}
+@keyframes teeth{0%,64%,86%,100%{translate:0}70%,80%{translate:12px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><rect x="-60.5" y="-57" width="250" height="250" fill="#FFE600"/><g fill="#0B0B0D" fill-rule="evenodd"><g class="head"><g class="crown"><path d="M0 40V24H18V12H40V0H80V12H102V24H120V40H84V30H36V40ZM60 8L48 22H72Z"/></g><g class="eyes"><g transform="translate(9 46)"><mask id="m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="150" height="70"><path d="M-10-10H140V60H-10Z" fill="#fff"/><path class="pupil" d="M88 20H98V30H88Z" fill="#000"/></mask><path d="M0 0H120V11H12V37H120V48H0ZM26 17H50V31H26ZM76 14H104V34H76Z" mask="url(#m)"/></g></g><g class="teeth"><path transform="translate(0 100)" d="M0 0H120V36H98V15H71V36H49V15H22V36H0Z"/></g></g></g></svg>
