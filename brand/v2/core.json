@@ -1,0 +1,18 @@
+{
+  "ink": "#0B0B0D",
+  "paper": "#FFFFFF",
+  "logo": "#FFE600",
+  "land": {
+    "Map pink": "#EA2A66",
+    "Star blue": "#2C46EA",
+    "Star lime": "#D2EA2A",
+    "Cupcake green": "#2EE000",
+    "Waiting coral": "#FF664E",
+    "Bleached cyan": "#00E9FF",
+    "Crown purple": "#7E4CA8"
+  },
+  "signatureOnly": {
+    "stamp": "#FFC80A",
+    "bark": "#5A330D"
+  }
+}
