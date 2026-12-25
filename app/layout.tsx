@@ -11,8 +11,6 @@ export const metadata: Metadata = {
   description: "Faces, neon, block letters and notebook pages by Ace.",
   openGraph: { siteName: "Ace-in-art", type: "website", locale: "en_GB" },
   twitter: { card: "summary_large_image" },
-  // Remove at release, once Alex approves publishing.
-  robots: { index: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

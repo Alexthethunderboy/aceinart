@@ -57,8 +57,8 @@ If Sanity is down, the built-in works stay up and the error goes to the server l
 
 `scripts/export-works.mjs` prints the built-in works as Sanity records. Importing them changes the live content, so agree on it first.
 
-## Before release
+## Release
 
-Search engines are asked to stay away. Remove the `robots` line in `app/layout.tsx` when the site is approved for release.
+Vercel builds every pushed branch as a preview. A push to `main` goes live.
 
 The art, photographs, logo and letters belong to Ace. Ask before using them.

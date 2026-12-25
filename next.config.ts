@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    // Old addresses, kept alive. Temporary until the site is released.
+    // Old addresses, kept alive. Sent as temporary so they can still change.
     return [
       { source: "/archive", destination: "/work", permanent: false },
       { source: "/about", destination: "/ace", permanent: false },
