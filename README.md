@@ -50,6 +50,7 @@ The site only reads published content and holds no access token. To use `/studio
 | `lib/share-image.ts` | Draws the picture shown when a link is shared |
 | `lib/logo.json` | Every logo and letter shape, made by `scripts/build-logo.py` |
 | `public/faces` | The face slices, made by `scripts/cut-faces.py` |
+| `public/sized` | Every built-in picture at each size the site needs, made by `scripts/size-pictures.mjs`. Run it after changing `public/works` or `public/faces` |
 | `sanity` | The studio's forms |
 | `brand` | Logo, guide, templates and their sources. See [brand/README.md](brand/README.md) |
 

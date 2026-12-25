@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { widths } from "./lib/picture-sizes.json";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -8,9 +9,11 @@ const nextConfig: NextConfig = {
   // Sanity Studio needs these left out of the server bundle.
   serverExternalPackages: ["isomorphic-dompurify"],
   images: {
-    formats: ["image/avif", "image/webp"],
+    loader: "custom",
+    loaderFile: "./lib/picture-loader.ts",
+    imageSizes: widths.slice(0, 1),
+    deviceSizes: widths.slice(1),
     qualities: [75, 90],
-    remotePatterns: [{ protocol: "https", hostname: "cdn.sanity.io", pathname: `/images/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/**` }],
   },
   // The share pictures read these from disk while the site is running.
   outputFileTracingIncludes: { "/**/opengraph-image": ["./public/works/*.jpg", "./public/faces/*.jpg"] },
@@ -24,6 +27,7 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      { source: "/sized/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       // Nobody else's page may wrap this site in a frame. The studio is left out because Sanity's dashboard frames it.
       { source: "/((?!studio).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }] },
     ];
